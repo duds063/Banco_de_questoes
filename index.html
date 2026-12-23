@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banco de questões</title>
+<meta name="claude:search" content="Plataforma de banco de questões do ensino médio, em português. A pessoa escolhe matéria e tópico, responde com correção na hora, monta provas, faz simulados importa várias provas em PDF ou Word e compara duas provas numa arena em estilo RPG, com personagens em pixel art. Cartão-resposta em azul petróleo e tons pastel. Também: question bank, quiz, provas de vestibular.">
+<meta name="description" content="Questões do ensino médio por matéria e tópico, com resolução, simulados e montagem de provas.">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="#questoes"><svg viewBox="0 0 44 20" width="44" height="20" aria-hidden="true"><circle cx="9" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="30" cy="10" r="8.5" fill="currentColor"/></svg>Banco de questões</a>
+  <nav aria-label="Seções" id="nav">
+    <a href="#questoes">Questões</a>
+    <a href="#prova">Montar prova <b id="n-prova"></b></a>
+    <a href="#simulado">Simulado</a>
+    <a href="#provas">Provas</a>
+    <a href="#arena">Arena</a>
+    <a href="#desempenho">Desempenho</a>
+    <a href="#gerenciar">Adicionar</a>
+  </nav>
+</header>
+<main id="app"><p class="vazio">Carregando questões…</p></main>
+<footer class="rodape">
+  <p class="lema" lang="la">Virescit vulnere virtus.</p>
+  <blockquote><p>“Pois que aproveita ao homem ganhar o mundo inteiro, se perder a sua alma?”</p><cite>— Mateus 16:26</cite></blockquote>
+  <p class="autor">Eduardo Souza Costa</p>
+</footer>
+<div id="aviso" role="status" aria-live="polite"></div>
+<dialog id="leitor" aria-label="Prova em PDF"></dialog>
+<div id="impressao"></div>
+<script src="classificador.js"></script>
+<script src="separador.js"></script>
+<script src="recortes.js"></script>
+<script src="arena.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
