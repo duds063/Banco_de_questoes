@@ -84,7 +84,7 @@
     return `<svg class="sprite" viewBox="0 0 16 16" role="img" aria-label="Personagem da classe ${titulo(classe, visual)}" shape-rendering="crispEdges"><ellipse cx="8" cy="14.9" rx="6.4" ry="1" fill="#0b222966"/>${r}${desenha(Object.hasOwn(BARBAS, visual.barba || '') ? BARBAS[visual.barba] : [])}${cabelo}${tracos}${item}</svg>`;
   }
 
-  const palavras = q => (q.enunciado + ' ' + q.alternativas.join(' ')).split(/\s+/).length;
+  const palavras = q => q._?.pal ?? (q.enunciado + ' ' + q.alternativas.join(' ')).split(/\s+/).length;
   const contar = (l, k) => { const m = new Map(); l.forEach(x => { const c = k(x); if (c) m.set(c, (m.get(c) || 0) + 1); }); return m; };
 
   function ficha({ nome, qs, provas, materias, chave = q => q.prova }) {
@@ -114,9 +114,9 @@
   }
 
   function voce({ banco, resp, materias }) {
-    const r = banco.filter(q => resp[q.id]), ac = {};
-    materias.forEach(m => { const l = r.filter(q => q.materia === m.id); if (l.length) ac[m.id] = { n: l.length, p: l.filter(q => resp[q.id].ok).length / l.length * 100, t: Object.fromEntries(m.topicos.map(t => { const x = l.filter(q => q.topico === t.nome); return [t.nome, x.length ? x.filter(q => resp[q.id].ok).length / x.length * 100 : null]; })) }; });
-    const ok = r.filter(q => resp[q.id].ok).length;
+    const r = banco.filter(q => resp[q.id]), ac = {}, pt = l => l.reduce((n, q) => n + (resp[q.id].ok ? 1 : resp[q.id].parcial ? .5 : 0), 0);
+    materias.forEach(m => { const l = r.filter(q => q.materia === m.id); if (l.length) ac[m.id] = { n: l.length, p: pt(l) / l.length * 100, t: Object.fromEntries(m.topicos.map(t => { const x = l.filter(q => q.topico === t.nome); return [t.nome, x.length ? pt(x) / x.length * 100 : null]; })) }; });
+    const ok = pt(r);
     return { nome: 'Você', voce: true, n: r.length, ok, ac, classe: 'Você', nivel: 1 + Math.floor(Math.sqrt(ok)) };
   }
 
@@ -133,7 +133,7 @@ ${materias.map((m, i) => { const [x, y] = pt(i, 109), d = x - C[0]; return `<tex
   }
 
   function lutador(f, lado, esc) {
-    const linhas = f.voce ? [['Respondidas', f.n], ['Acertos', f.ok], ['Matérias treinadas', Object.keys(f.ac).length]]
+    const linhas = f.voce ? [['Respondidas', f.n], ['Acertos', f.ok.toLocaleString('pt-BR')], ['Matérias treinadas', Object.keys(f.ac).length]]
       : [[f.provas.length > 1 ? 'Edições' : 'Questões', f.provas.length > 1 ? `${f.provas.length} (${f.n} questões)` : f.n], ['Fôlego', `${Math.round(f.med)} palavras por questão`], ['Variedade', `${f.topicos} de ${f.totalTop} tópicos`]];
     return `<div class="lut l${lado}">${sprite(f.classe, lado, f.visual)}<div><h2>${esc(f.nome)}</h2><p class="classe">${f.voce ? 'Desafiante' : titulo(f.classe, f.visual)}, nível ${f.nivel}</p><dl>${linhas.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><button class="b vestir" id="vestir-${lado}" data-a="personalizar" data-l="${lado ? 'b' : 'a'}" aria-label="Personalizar ${esc(f.nome)}">Personalizar</button></div></div>`;
   }
