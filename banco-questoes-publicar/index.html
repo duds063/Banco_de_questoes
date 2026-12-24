@@ -35,5 +35,17 @@
 <script src="recortes.js"></script>
 <script src="arena.js"></script>
 <script src="app.js"></script>
+<script>
+// Contador de visitas: só no site publicado. Cada seção aberta conta como uma página
+if (location.hostname === 'duds063.github.io') {
+  const secao = () => location.hash.slice(1) || 'questoes';
+  let ultima = '';
+  const contar = () => { const s = secao(); if (s === ultima || !window.goatcounter?.count) return; ultima = s; goatcounter.count({ path: '/' + s, title: s }); };
+  window.goatcounter = { no_onload: true };
+  const c = document.createElement('script');
+  c.async = true; c.src = 'https://gc.zgo.at/count.js'; c.dataset.goatcounter = 'https://duds063.goatcounter.com/count'; c.onload = contar;
+  document.body.append(c); addEventListener('hashchange', contar);
+}
+</script>
 </body>
 </html>
