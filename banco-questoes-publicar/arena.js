@@ -22,7 +22,7 @@
     pele: { clara: ['Clara', '#f3d3bd'], dourada: ['Dourada', '#dfae86'], morena: ['Morena', '#b98058'], escura: ['Escura', '#7d5138'] },
     chapeu: { Estrategista: ['Estrategista'], Alquimista: ['Alquimista'], Bardo: ['Bardo'], Cronista: ['Cronista'], Aventureiro: ['Sem chapéu'], Você: ['Coroa'] },
     genero: { feminino: ['Feminino'], masculino: ['Masculino'] },
-    cabelo: { curto: ['Curto'], social: ['Social'], topete: ['Topete'], degrade: ['Degradê'], espetado: ['Espetado'], moicano: ['Moicano'], raspado: ['Raspado'], dreads: ['Dreads'], chanel: ['Chanel'], longo: ['Longo'], cacheado: ['Cacheado'], crespo: ['Black power'], trancas: ['Tranças'], rabo: ['Rabo de cavalo'], coque: ['Coque'], careca: ['Careca'] },
+    cabelo: { curto: ['Curto'], social: ['Social'], topete: ['Topete'], degrade: ['Degradê'], espetado: ['Espetado'], moicano: ['Moicano'], raspado: ['Raspado'], dreads: ['Dreads'], chanel: ['Chanel'], longo: ['Longo'], cacheado: ['Cachos soltos'], cachoslongos: ['Cachos longos'], crespo: ['Black power'], trancas: ['Tranças'], rabo: ['Rabo de cavalo'], coque: ['Coque'], careca: ['Careca'] },
     corcabelo: { preto: ['Preto', '#2a2230'], castanho: ['Castanho', '#6b4636'], loiro: ['Loiro', '#e8c877'], ruivo: ['Ruivo', '#c4683f'], grisalho: ['Grisalho', '#c3ccd0'], azul: ['Azul', '#6f9fd8'], rosa: ['Rosa', '#e58fb1'], verde: ['Verde', '#7fbf9a'] },
     barba: { nenhuma: ['Sem barba'], bigode: ['Bigode'], cheia: ['Barba cheia'] },
     item: { nenhum: ['Nada'], espada: ['Espada'], cajado: ['Cajado'], livro: ['Livro'], escudo: ['Escudo'] }
@@ -36,13 +36,16 @@
   };
   // Mechas sobre a cabeça: x, y, largura, altura, cor. "topo" só aparece sem chapéu
   const dos2 = l => l.flatMap(([x, y, w, h, c]) => [[x, y, w, h, c], [16 - x - w, y, w, h, c]]);
-  const mapa = (y0, l) => l.flatMap((h, y) => [...h].flatMap((c, x) => c === '.' ? [] : [[x, y0 + y, 1, 1, c], [15 - x, y0 + y, 1, 1, c]]));
   const mistura = (a, b, p) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - p) + parseInt(b.slice(i, i + 2), 16) * p).toString(16).padStart(2, '0')).join('');
+  // Cabelo com o dobro da definição: 32 pontos de largura (metade espelhada). Tons de 1 (sombra) a 5 (brilho)
+  const mapaHD = (y0, l) => { const p = l.flatMap((h, y) => { const t = h + [...h].reverse().join(''), o = []; for (let x = 0; x < 32;) { let n = 1; while (t[x + n] === t[x]) n++; if (t[x] !== '.') o.push([x / 2, (y0 + y) / 2, n / 2, .5, t[x]]); x += n; } return o; }); return { base: p.filter(c => c[1] >= 5), topo: p.filter(c => c[1] < 5) }; };
+  const CACHOS = ['........22222222', '........22223333', '......2223344332', '......2233554332', '....222345333331', '....223454333331', '...1223343332222', '...223433322....', '...2234422......', '..34234423......', '.354234233......', '..3332243.......', '..333223........', '...12233........', '..2234312.......', '..34531123......', '.354332233......'];
   const CABELOS = {
     curto: { base: dos2([[3, 5, 2, 1]]) },
     chanel: { base: [...dos2([[1, 5, 2, 4], [3, 5, 1, 1]]), [4, 5, 4, 1]] },
     longo: { base: dos2([[1, 5, 2, 7], [3, 5, 2, 1], [3, 8, 1, 3]]) },
-    cacheado: { base: mapa(5, ['heehuh..', 'huh.....', 'hee.....', 'uhhh....', '.hh.....']), topo: mapa(0, ['...hh.hh', '..heehhe', '.hhhuhhh', '.eehheeh', 'hhuhhhuh']) },
+    cacheado: mapaHD(2, [...CACHOS, '..333124........', '....1123........', '....223.........', '....34..........']),
+    cachoslongos: mapaHD(2, [...CACHOS, '..3331243.......', '...31123........', '...12233........', '..2234312.......', '..3453112.......', '..5433.23.......', '...331..........', '.....12.........']),
     // r é o tom de cabelo raspado, e é o de brilho
     social: { base: [...dos2([[3, 5, 1, 2]]), [7, 5, 5, 1]], topo: [[6, 1, 6, 1], [5, 2, 1, 3, 'r'], [7, 2, 4, 1, 'e'], [10, 3, 2, 1, 'e']] },
     topete: { base: dos2([[3, 5, 1, 1, 'r']]), topo: [[5, 0, 7, 1], [4, 1, 9, 1], [4, 2, 9, 1], [6, 1, 4, 1, 'e'], [8, 2, 3, 1, 'e'], ...dos2([[3, 3, 1, 2, 'r'], [4, 4, 1, 1, 'r']])] },
@@ -70,6 +73,7 @@
     const cor = { ...PALETA, ...LADO[lado] }, roupa = tem('roupa', visual.roupa), det = tem('detalhe', visual.detalhe), pele = tem('pele', visual.pele);
     if (roupa) { cor.m = roupa[1]; cor.l = roupa[2]; } if (det) cor.a = det[1]; if (pele) cor.s = pele[1];
     const estilo = tem('cabelo', visual.cabelo) ? visual.cabelo : 'curto'; cor.h = (tem('corcabelo', visual.corcabelo) || OPCOES.corcabelo.castanho)[1]; cor.e = mistura(cor.h, '#ffe9cc', .24); cor.u = mistura(cor.h, '#17202b', .32); cor.r = mistura(cor.h, cor.s, .55);
+    cor[1] = mistura(cor.h, '#17202b', .5); cor[2] = mistura(cor.h, '#17202b', .24); cor[3] = cor.h; cor[4] = mistura(cor.h, '#ffdfb8', .22); cor[5] = mistura(cor.h, '#fff0d8', .44);
     const chapeu = tem('chapeu', visual.chapeu) ? visual.chapeu : classe;
     const desenha = l => l.map(([x, y, w, h, c = 'h']) => `<rect x="${x}" y="${y}" width="${w + .03}" height="${h + .03}" fill="${cor[c] || c}"/>`).join('');
     const item = tem('item', visual.item) ? desenha(ITENS[visual.item] || []) : '', nu = chapeu === 'Aventureiro', cab = CABELOS[estilo];
