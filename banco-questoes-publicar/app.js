@@ -26,11 +26,12 @@
   let tAviso;
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('on'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('on'), 3500); }
 
-  let materias, base, baseProvas, baseVisuais, catalogo, baseProp;
+  let materias, base, baseProvas, baseVisuais, catalogo, baseProp, apoios;
   try {
     const pega = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); };
     catalogo = await pega('dados/catalogo.json').catch(() => ({ arquivos: [], paginas: [] }));
     baseProp = await pega('dados/proporcoes.json').catch(() => ({}));
+    apoios = await pega('dados/apoios.json').catch(() => ({}));
     [materias, base, baseProvas, baseVisuais] = await Promise.all([pega('dados/materias.json'), pega('dados/questoes.json'), pega('dados/provas.json').catch(() => []), pega('dados/personagens.json').catch(() => [])]);
   } catch (e) {
     app.innerHTML = `<div class="vazio"><h1>Não foi possível carregar as questões</h1><p>${location.protocol === 'file:' ? 'O navegador bloqueia a leitura dos dados quando o arquivo é aberto direto da pasta. Publique o site ou use um servidor local, como explica o README.' : 'Confira se a pasta “dados” foi publicada junto com o site e se os arquivos JSON são válidos.'}</p></div>`;
@@ -86,7 +87,7 @@
 
   // Texto de busca guardado por questão: com milhares de questões, refazer a cada letra seria lento
   const cacheBusca = new WeakMap();
-  const textoBusca = q => { let b = cacheBusca.get(q); if (!b) cacheBusca.set(q, b = busca([q.enunciado, q.topico, nomeMat(q.materia), ...q.alternativas].join(' '))); return b; };
+  const textoBusca = q => { let b = cacheBusca.get(q); if (!b) cacheBusca.set(q, b = busca([q.enunciado, ...apoiosDe(q).map(k => apoios[k].texto), q.topico, nomeMat(q.materia), ...q.alternativas].join(' '))); return b; };
   // Fila de revisão: por que a questão pede conferência
   const MOTIVOS = { divergem: 'Divergem', incerta: 'Pouca certeza', leitura: 'Falha na leitura' }, motivoDe = q => MOTIVOS[q.motivo] ? q.motivo : 'incerta';
   let desfazer = null;
@@ -109,11 +110,17 @@
   document.addEventListener('error', e => { if (e.target.matches?.('img.fig')) { const d = e.target.closest('.comoprova'); if (d) { d.nextElementSibling?.removeAttribute('hidden'); d.remove(); } else e.target.remove(); } }, true);
   // Com fórmula, mostra a questão como foi impressa; o texto lido continua servindo à busca e ao leitor de tela
   const corpo = q => q.recorte ? `<div class="comoprova">${figura(q.recorte, 'Questão como foi impressa na prova. Texto lido: ' + esc(puro(q.enunciado).slice(0, 600)), 'larga')}</div><div class="enun" hidden>${fmt(q.enunciado)}</div>` : `<div class="enun">${fmt(q.enunciado)}</div>${q.imagem ? `<img src="${esc(q.imagem)}" alt="Figura da questão">` : ''}${(q.figuras || []).map((u, i) => figura(u, `Figura ${i + 1} da questão`)).join('')}`;
+  // Texto, figura ou tabela que vale para várias questões da prova (dados/apoios.json). Fica aberto na primeira questão da tela que o usa
+  // No celular a página impressa fica pequena: tocar na imagem amplia, e ela rola de lado
+  document.addEventListener('click', e => { if (e.target.matches?.('img.fig.larga')) e.target.parentElement.classList.toggle('ampliada'); });
+  const apAbertos = new Map(); app.addEventListener('click', e => { const d = e.target.closest('.apoio>summary')?.parentElement; if (d) apAbertos.set(d.dataset.k, !d.open); });
+  const apoiosDe = q => (q.apoio || []).filter(k => apoios[k]);
+  const apoio = (q, antes) => apoiosDe(q).map(k => { const a = apoios[k]; return `<details class="apoio" data-k="${esc(q.id + '|' + k)}" ${(apAbertos.get(q.id + '|' + k) ?? !antes?.apoio?.includes(k)) ? 'open' : ''}><summary>${esc(a.t)}</summary>${a.figura ? `<div class="comoprova">${figura(a.figura, esc(a.t) + '. Texto lido: ' + esc(puro(a.texto).slice(0, 1500)), 'larga')}</div><div class="enun" hidden>${fmt(a.texto)}</div>` : `<div class="enun">${fmt(a.texto)}</div>`}</details>`; }).join('');
   const textoAlt = a => a === '(ver na imagem)' ? '<span class="nota">ver na imagem</span>' : fmt(a);
 
   // PDF guardado no site abre no leitor daqui; sem ele, o link leva à página certa no site oficial da banca
   const botaoPdf = (p, pag, t) => !p ? '' : p.arquivo ? `<button class="lk" data-a="ver-pdf" data-id="${esc(p.id)}" data-p="${esc(pag)}">${t}</button>` : /^https?:/.test(p.url || '') ? `<a class="lk" href="${esc(p.url)}#page=${esc(pag)}" target="_blank" rel="noopener">${t}</a>` : '';
-  function cartaoQ(q, n) {
+  function cartaoQ(q, n, antes) {
     const r = resp[q.id], marcada = r ? r.letra : rascunho[q.id], disc = !q.alternativas.length, aberta = abertas.has(q.id);
     const alts = q.alternativas.map((a, i) => {
       const c = r ? (correta(q, i) ? 'ok' : marcou(q, i, r.letra) ? 'nok' : '') : marcou(q, i, marcada) ? 'sel' : '';
@@ -122,7 +129,7 @@
     const mostra = r || aberta;
     const cab = r && !disc ? (r.ok ? 'Resposta certa.' : `Você marcou ${mostrar(q, r.letra)}. A resposta é ${mostrar(q, q.gabarito)}.`) : disc ? 'Resposta esperada' : q.gabarito ? `Gabarito: ${mostrar(q, q.gabarito)}` : 'Questão sem gabarito cadastrado';
     const na = prova.ids.includes(q.id);
-    return `<article class="q" id="q-${esc(q.id)}"><header><span>Questão ${n}</span>${info(q)}</header>${barraRevisao(q)}${corpo(q)}
+    return `<article class="q" id="q-${esc(q.id)}"><header><span>Questão ${n}</span>${info(q)}</header>${barraRevisao(q)}${apoio(q, antes)}${corpo(q)}
 ${q.tipo === 'soma' && !r ? `<p class="nota" style="margin-top:10px">Marque todas as corretas. Soma: ${marcada || 0}</p>` : ''}${disc ? '' : `<ul class="alts">${alts}</ul>`}
 ${mostra ? `<div class="res ${r ? (r.ok ? 'c' : 'e') : ''}"><b>${cab}</b>${fmt(q.resolucao) || (q.gabarito ? '' : 'Edite a questão para incluir a resposta.')}</div>` : ''}
 <div class="acoes">
@@ -147,7 +154,7 @@ ${materias.map(m => `<button data-a="materia" data-m="${m.id}" aria-pressed="${f
 <label>Origem<select id="f-origem">${op('', 'Todas', f.origem)}${origens.map(o => op(o, o, f.origem)).join('')}</select></label>
 <label>Situação<select id="f-status">${[['', 'Todas'], ['novas', 'Não respondidas'], ['erradas', 'Que errei'], ['certas', 'Que acertei'], ['revisar', 'Classificação a revisar']].map(([v, t]) => op(v, t, f.status)).join('')}</select></label>${f.status === 'revisar' ? `<label>Motivo da revisão<select id="f-motivo">${opMotivo()}</select></label>` : ''}</div>
 <div class="resumo">${f.prova ? `<b>${esc(nomeProva(provas.find(p => p.id === f.prova) || { banca: 'Prova removida' }))}</b>` : ''}<span>${plural(lista.length, 'questão encontrada', 'questões encontradas')}</span>${desfazer && f.status === 'revisar' ? `<button class="lk" data-a="desfazer-rev">Desfazer última (${esc(desfazer.nome)})</button>` : ''}${temFiltro ? '<button class="lk" data-a="limpar">Limpar filtros</button>' : ''}${lista.length ? '<button class="lk" data-a="simular-filtro">Fazer simulado com estas</button>' : ''}</div>
-<div id="lista">${vis.map((q, i) => cartaoQ(q, ini + i + 1)).join('') || '<p class="vazio">Nenhuma questão combina com esses filtros. Limpe os filtros ou adicione questões neste tópico.</p>'}</div>
+<div id="lista">${vis.map((q, i) => cartaoQ(q, ini + i + 1, vis[i - 1])).join('') || '<p class="vazio">Nenhuma questão combina com esses filtros. Limpe os filtros ou adicione questões neste tópico.</p>'}</div>
 ${pags > 1 ? `<div class="pag"><button class="b" data-a="pag" data-d="-1" ${f.pag ? '' : 'disabled'}>Anterior</button><span>${f.pag + 1} de ${pags}</span><button class="b" data-a="pag" data-d="1" ${f.pag < pags - 1 ? '' : 'disabled'}>Próxima</button></div>` : ''}</section>
 <aside class="cartao" aria-label="Cartão-resposta"><h2>Cartão-resposta</h2><p>Questões desta página</p>${vis.map((q, i) => linhaCartao(q, ini + i + 1, (resp[q.id]?.letra) || rascunho[q.id], !!resp[q.id])).join('')}</aside></div>`;
   }
@@ -217,11 +224,13 @@ ${m ? `${Math.min(MAX, m.tamanho) !== quantas() ? `<button class="lk" data-a="ta
   const avisoFalta = s => s.faltou.length ? ` Faltaram questões de ${s.faltou.map(nomeMat).join(', ')}.` : '';
   function textoProva() {
     const qs = prova.ids.map(i => idx.get(i));
-    return [prova.titulo, prova.escola, 'Nome: ____________________  Data: ___/___/____', '', ...qs.flatMap((q, i) => [`${i + 1}) ${puro(q.enunciado)}`, ...q.alternativas.map((a, k) => `${rot(q, k).toLowerCase()}) ${puro(a)}`), '']), ...(prova.gabarito ? ['GABARITO', ...qs.map((q, i) => `${i + 1} - ${mostrar(q, q.gabarito) || puro(q.resolucao) || 'sem gabarito'}`)] : [])].filter((l, i) => i !== 1 || l).join('\n');
+    return [prova.titulo, prova.escola, 'Nome: ____________________  Data: ___/___/____', '', ...qs.flatMap((q, i) => [...apoiosDe(q).filter(k => !qs[i - 1]?.apoio?.includes(k)).map(k => `[${tituloImpresso(k, qs)}]\n${puro(apoios[k].texto)}\n`), `${i + 1}) ${puro(q.enunciado)}`, ...q.alternativas.map((a, k) => `${rot(q, k).toLowerCase()}) ${puro(a)}`), '']), ...(prova.gabarito ? ['GABARITO', ...qs.map((q, i) => `${i + 1} - ${mostrar(q, q.gabarito) || puro(q.resolucao) || 'sem gabarito'}`)] : [])].filter((l, i) => i !== 1 || l).join('\n');
   }
+  // Na prova montada os números mudam: o título usa a numeração nova
+  const tituloImpresso = (k, qs) => { const n = qs.flatMap((q, i) => q.apoio?.includes(k) ? [i + 1] : []); return n.length > 1 ? `Material para as questões ${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : `Material para a questão ${n[0]}`; };
   async function imprimir() {
     const qs = prova.ids.map(i => idx.get(i));
-    $('#impressao').innerHTML = `<div class="cab"><h1>${esc(prova.titulo)}</h1>${prova.escola ? `<div>${esc(prova.escola)}</div>` : ''}<p>Nome: ______________________________________  Data: ____/____/______</p></div>${qs.map((q, i) => `<div class="pq"><b>Questão ${i + 1}</b>${q.origem && q.origem !== 'Autoral' ? ` (${esc([q.origem, q.ano].filter(Boolean).join(' '))})` : ''}${corpo(q).replaceAll(' loading="lazy"', '')}${q.alternativas.length ? q.modo === 'tudo' ? '' : `<ol>${q.alternativas.map((a, k) => `<li>${rot(q, k).toLowerCase()}) ${fmt(a)}</li>`).join('')}</ol>` : '<div class="esp"></div>'}</div>`).join('')}${prova.gabarito ? `<div class="gab"><h2>Gabarito</h2>${qs.map((q, i) => `<p><b>${i + 1}.</b> ${mostrar(q, q.gabarito) || fmt(q.resolucao) || 'sem gabarito'}</p>`).join('')}</div>` : ''}`;
+    $('#impressao').innerHTML = `<div class="cab"><h1>${esc(prova.titulo)}</h1>${prova.escola ? `<div>${esc(prova.escola)}</div>` : ''}<p>Nome: ______________________________________  Data: ____/____/______</p></div>${qs.map((q, i) => `<div class="pq"><b>Questão ${i + 1}</b>${q.origem && q.origem !== 'Autoral' ? ` (${esc([q.origem, q.ano].filter(Boolean).join(' '))})` : ''}${apoiosDe(q).filter(k => !qs[i - 1]?.apoio?.includes(k)).map(k => `<div class="apoio"><p><i>${esc(tituloImpresso(k, qs))}</i></p>${apoios[k].figura ? figura(apoios[k].figura, '', 'larga') : `<div class="enun">${fmt(apoios[k].texto)}</div>`}</div>`).join('').replaceAll(' loading="lazy"', '')}${corpo(q).replaceAll(' loading="lazy"', '')}${q.alternativas.length ? q.modo === 'tudo' ? '' : `<ol>${q.alternativas.map((a, k) => `<li>${rot(q, k).toLowerCase()}) ${fmt(a)}</li>`).join('')}</ol>` : '<div class="esp"></div>'}</div>`).join('')}${prova.gabarito ? `<div class="gab"><h2>Gabarito</h2>${qs.map((q, i) => `<p><b>${i + 1}.</b> ${mostrar(q, q.gabarito) || fmt(q.resolucao) || 'sem gabarito'}</p>`).join('')}</div>` : ''}`;
     await carregarFiguras($('#impressao')); await Promise.all($$('#impressao img').map(i => i.decode?.().catch(() => { }))); window.print();
   }
 
@@ -239,7 +248,7 @@ ${m ? `${Math.min(MAX, m.tamanho) !== quantas() ? `<button class="lk" data-a="ta
     app.innerHTML = `<div class="tela" style="grid-template-columns:minmax(0,1fr) auto"><section>
 ${fim ? `<h1>Você acertou ${ac} de ${qs.length}</h1><div class="nums"><div><b>${Math.round(ac / qs.length * 100)}%</b>de acerto</div><div><b>${tempo(sim.fim - sim.inicio)}</b>de prova</div></div>${Object.entries(por).map(([m, p]) => barra(nomeMat(m), p)).join('')}<div class="acoes" style="margin-top:22px"><button class="b p" data-a="novo-sim">Novo simulado</button></div>`
         : `<h1>Simulado</h1><div class="barra-sim"><span><b id="relogio">${tempo(Date.now() - sim.inicio)}</b></span><span id="feitas">${feitas} de ${qs.length} respondidas</span><span class="acoes"><button class="lk" data-a="novo-sim">Desistir</button><button class="b p" data-a="finalizar">Finalizar</button></span></div>`}
-${qs.map((q, i) => `<article class="q" id="q-${esc(q.id)}"><header><span>Questão ${i + 1}</span>${fim ? info(q) : `<b>${esc(nomeMat(q.materia))}</b>`}</header>${corpo(q)}<ul class="alts">${q.alternativas.map((a, k) => { const m = sim.r[q.id] === L[k], c = fim ? (L[k] === q.gabarito ? 'ok' : m ? 'nok' : '') : m ? 'sel' : ''; return `<li><button class="alt ${c}" data-a="marcar-sim" data-id="${esc(q.id)}" data-l="${L[k]}" aria-pressed="${m}" ${fim ? 'disabled' : ''}><span class="bolha">${rot(q, k)}</span><span>${textoAlt(a)}</span></button></li>`; }).join('')}</ul>${fim ? `<div class="res ${sim.r[q.id] === q.gabarito ? 'c' : 'e'}"><b>${!sim.r[q.id] ? `Em branco. A resposta é ${mostrar(q, q.gabarito)}.` : sim.r[q.id] === q.gabarito ? 'Resposta certa.' : `A resposta é ${mostrar(q, q.gabarito)}.`}</b>${fmt(q.resolucao)}</div>` : ''}</article>`).join('')}
+${qs.map((q, i) => `<article class="q" id="q-${esc(q.id)}"><header><span>Questão ${i + 1}</span>${fim ? info(q) : `<b>${esc(nomeMat(q.materia))}</b>`}</header>${apoio(q, qs[i - 1])}${corpo(q)}<ul class="alts">${q.alternativas.map((a, k) => { const m = sim.r[q.id] === L[k], c = fim ? (L[k] === q.gabarito ? 'ok' : m ? 'nok' : '') : m ? 'sel' : ''; return `<li><button class="alt ${c}" data-a="marcar-sim" data-id="${esc(q.id)}" data-l="${L[k]}" aria-pressed="${m}" ${fim ? 'disabled' : ''}><span class="bolha">${rot(q, k)}</span><span>${textoAlt(a)}</span></button></li>`; }).join('')}</ul>${fim ? `<div class="res ${sim.r[q.id] === q.gabarito ? 'c' : 'e'}"><b>${!sim.r[q.id] ? `Em branco. A resposta é ${mostrar(q, q.gabarito)}.` : sim.r[q.id] === q.gabarito ? 'Resposta certa.' : `A resposta é ${mostrar(q, q.gabarito)}.`}</b>${fmt(q.resolucao)}</div>` : ''}</article>`).join('')}
 ${fim ? '' : '<div class="acoes"><button class="b p" data-a="finalizar">Finalizar e corrigir</button></div>'}</section>
 <aside class="cartao" style="width:232px;max-height:calc(100vh - 32px);overflow:auto"><h2>Cartão-resposta</h2>${qs.map((q, i) => linhaCartao(q, i + 1, sim.r[q.id], fim)).join('')}</aside></div>`;
     if (!fim) relogio = setInterval(() => { const r = $('#relogio'); if (r) r.textContent = tempo(Date.now() - sim.inicio); }, 1000);

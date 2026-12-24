@@ -174,3 +174,6 @@ button.alt:hover:not(:disabled){background:var(--rosa)}button.alt:disabled{curso
 a.lk{display:inline-flex;align-items:center}#pdf-n a{color:inherit}
 .rodape{background:var(--faixa);color:#fff;text-align:center;padding:40px 20px 36px;display:grid;gap:18px;justify-items:center}.rodape p{margin:0}.lema{font-size:24px;font-weight:700;font-style:italic;line-height:1.25}.rodape blockquote{margin:0;text-wrap:balance;max-width:52ch;display:grid;gap:4px}.rodape cite{font-style:normal;font-size:15px}.autor{font-weight:600;padding-top:16px;border-top:1px solid #ffffff55;min-width:min(260px,100%)}
 @media print{.rodape{display:none!important}}
+.apoio{background:var(--rosa);border-radius:10px;padding:0 14px 14px;margin:0 0 14px;max-width:748px;box-sizing:border-box}.apoio:not([open]){padding-bottom:0}.apoio summary{cursor:pointer;font-weight:600;color:var(--cor);padding:12px 0;min-height:44px;box-sizing:border-box}.apoio .fig{margin-top:0}
+#impressao .apoio{background:none;padding:0;margin:0 0 8pt;break-inside:avoid}#impressao .apoio p{margin:0 0 4pt}
+.comoprova img{cursor:zoom-in}.comoprova.ampliada{overflow-x:auto}.comoprova.ampliada img{max-width:none;width:1000px;cursor:zoom-out}
